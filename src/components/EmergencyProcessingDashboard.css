@@ -1,0 +1,1569 @@
+.emergency-dashboard {
+  --ep-bg: #03121a;
+  --ep-card: rgba(7, 30, 26, 0.72);
+  --ep-green: #10b981;
+  --ep-accent: #34d399;
+  --ep-text: #f0fdf4;
+  --ep-secondary: #9fb8b0;
+  --ep-border: rgba(52, 211, 153, 0.2);
+  --ep-border-subtle: rgba(52, 211, 153, 0.14);
+  --ep-soft-green: rgba(16, 185, 129, 0.15);
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 760px;
+  display: grid;
+  grid-template-rows: 68px minmax(0, 1fr) 92px;
+  overflow: hidden;
+  color: var(--ep-text);
+  background: var(--ep-bg);
+  color-scheme: dark;
+  font-family: 'DM Sans', Arial, sans-serif;
+}
+
+.emergency-dashboard,
+.emergency-dashboard * {
+  box-sizing: border-box;
+}
+
+.ep-header {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--ep-border);
+  background: rgba(3, 20, 24, 0.9);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.ep-menu,
+.ep-profile,
+.ep-driver,
+.ep-brand,
+.ep-header-status {
+  display: flex;
+  align-items: center;
+}
+
+.ep-menu {
+  flex: none;
+  padding: 0;
+  border: 0;
+  color: #c1d5d0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ep-brand {
+  min-width: 0;
+  gap: 9px;
+  color: var(--ep-text);
+  text-decoration: none;
+}
+
+.ep-brand > svg {
+  flex: none;
+  color: var(--ep-accent);
+}
+
+.ep-brand span,
+.ep-driver b {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ep-brand b {
+  font: 800 29px/1 'Manrope', sans-serif;
+  letter-spacing: -1px;
+}
+
+.ep-brand small {
+  margin-top: 3px;
+  color: var(--ep-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ep-header-status {
+  min-width: 0;
+  margin-left: auto;
+  gap: 15px;
+}
+
+.ep-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 15px;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 999px;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.18);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ep-active-pill i,
+.ep-contact-info > b i {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ep-accent);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.4);
+}
+
+.ep-header-divider {
+  height: 34px;
+  width: 1px;
+  background: var(--ep-border);
+}
+
+.ep-driver {
+  min-width: 150px;
+  gap: 10px;
+  padding: 7px 11px;
+  border: 1px solid var(--ep-border);
+  border-radius: 11px;
+  background: rgba(8, 36, 31, 0.45);
+}
+
+.ep-driver > svg {
+  flex: none;
+  color: var(--ep-accent);
+}
+
+.ep-driver b {
+  gap: 2px;
+  font-size: 13px;
+}
+
+.ep-driver small {
+  color: var(--ep-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.ep-profile {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  justify-content: center;
+  border: 1px solid var(--ep-border);
+  border-radius: 50%;
+  color: #c1d5d0;
+  background: rgba(8, 36, 31, 0.45);
+}
+
+.ep-main {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+}
+
+.panel-glass {
+  min-width: 0;
+  border: 1px solid var(--ep-border);
+  border-radius: 13px;
+  background: var(--ep-card);
+  box-shadow: 0 8px 24px rgba(0, 10, 8, 0.25), inset 0 1px 0 rgba(110, 231, 183, 0.06);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* 1. Left Sidebar: Emergency Processing Card */
+.ep-timeline {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ep-processing-title {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(52, 211, 153, 0.18);
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(135deg, rgba(16, 88, 65, 0.42) 0%, rgba(8, 38, 32, 0.48) 100%);
+  flex: none;
+}
+
+.ep-processing-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.08);
+}
+
+.ep-processing-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.ep-processing-text h1 {
+  margin: 0;
+  color: #f0fdf4;
+  font-family: 'Manrope', 'DM Sans', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ep-processing-text p {
+  margin: 3px 0 0 0;
+  color: var(--ep-secondary);
+  font-size: 11.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ep-timeline ol {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 8px;
+  list-style: none;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overflow-anchor: none;
+}
+
+/* Timeline steps */
+.ep-step {
+  position: relative;
+  min-width: 0;
+  min-height: 68px;
+  display: grid;
+  grid-template-columns: 24px 38px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(52, 211, 153, 0.15);
+  border-radius: 10px;
+  background: rgba(8, 34, 29, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 10, 8, 0.18), inset 0 1px 0 rgba(110, 231, 183, 0.04);
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+  flex: none;
+}
+
+.ep-step.active {
+  border-color: rgba(52, 211, 153, 0.42);
+  background: rgba(13, 58, 46, 0.65);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.1), inset 0 1px 0 rgba(110, 231, 183, 0.1);
+}
+
+.ep-step.done {
+  border-color: rgba(52, 211, 153, 0.2);
+  background: rgba(7, 30, 26, 0.55);
+}
+
+.ep-step-node {
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #03121a;
+  background: var(--ep-green);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.25);
+}
+
+.ep-step.pending .ep-step-node {
+  width: 16px;
+  height: 16px;
+  margin-left: 3px;
+  color: transparent;
+  background: rgba(80, 115, 104, 0.45);
+  border: 1px solid rgba(110, 150, 138, 0.3);
+  box-shadow: none;
+}
+
+.ep-step.active .ep-step-node {
+  border: 2px solid var(--ep-accent);
+  color: #6ee7b7;
+  background: #082f28;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+}
+
+.ep-step-line {
+  position: absolute;
+  top: 45px;
+  bottom: -11px;
+  left: 20px;
+  width: 2px;
+  background: rgba(52, 211, 153, 0.32);
+}
+
+.ep-step:nth-child(2) .ep-step-line,
+.ep-step.active .ep-step-line {
+  background: linear-gradient(rgba(52, 211, 153, 0.35) 0 45%, rgba(100, 140, 125, 0.22) 45%);
+}
+
+.ep-step:nth-child(3) .ep-step-line,
+.ep-step.pending .ep-step-line {
+  background: rgba(100, 140, 125, 0.2);
+}
+
+.ep-step-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #8daea5;
+  background: rgba(52, 211, 153, 0.08);
+}
+
+.ep-step.done .ep-step-icon {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.ep-step.active .ep-step-icon {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.22);
+}
+
+.ep-step-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ep-step-copy b {
+  color: #f0fdf4;
+  font-size: 12.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ep-step-copy small {
+  color: var(--ep-secondary);
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Workspace layout */
+.ep-workspace {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* 2. Hospital Assigned Banner */
+.ep-assigned-banner {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 12px 18px;
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  border-radius: 13px;
+  background: linear-gradient(115deg, rgba(10, 48, 40, 0.75) 0%, rgba(6, 32, 27, 0.82) 100%);
+  box-shadow: 0 6px 20px rgba(0, 10, 8, 0.22), inset 0 1px 0 rgba(110, 231, 183, 0.08);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.ep-assigned-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ep-assigned-copy h2 {
+  margin: 0;
+  color: #f0fdf4;
+  font: 700 18px/1.25 'Manrope', 'DM Sans', sans-serif;
+  letter-spacing: -0.2px;
+}
+
+.ep-assigned-copy p {
+  margin: 0;
+  color: var(--ep-secondary);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+/* 3. Distance, ETA, Hospital, Route Type metric cards */
+.ep-metrics {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ep-metric {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(7, 32, 28, 0.65);
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgba(0, 10, 8, 0.2), inset 0 1px 0 rgba(110, 231, 183, 0.06);
+}
+
+.ep-metric-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(52, 211, 153, 0.24);
+}
+
+.ep-route-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #34d399;
+}
+
+.ep-metric > span:last-child {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ep-metric small {
+  overflow: hidden;
+  color: var(--ep-secondary);
+  font-size: 11px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ep-metric b {
+  overflow: hidden;
+  color: #f0fdf4;
+  font: 700 16px/1.2 'Manrope', 'DM Sans', sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ep-metric .ep-green-text {
+  color: #34d399;
+  font-size: 14px;
+}
+
+/* Lower grid: map on left, hospitals column on right */
+.ep-lower-grid {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
+  grid-template-rows: minmax(280px, 1fr) 74px;
+  gap: 12px 14px;
+}
+
+.ep-map-column {
+  display: contents;
+}
+
+.ep-map {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  grid-column: 1;
+  grid-row: 1;
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  border-radius: 13px;
+  background: #e8eef0;
+  box-shadow: 0 10px 26px rgba(0, 8, 14, 0.2), 0 0 18px rgba(16, 217, 138, 0.035);
+}
+
+.ep-map-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ep-map-tabs {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid #cbd9dd;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 2px 7px rgba(24, 55, 68, 0.12);
+}
+
+.ep-map-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 0;
+  color: #435963;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ep-map-tabs button.selected {
+  border-radius: 999px;
+  color: #fff;
+  background: var(--ep-green);
+}
+
+.ep-map-label {
+  position: absolute;
+  z-index: 1;
+  padding: 6px 9px;
+  border: 1px solid #d5e0e3;
+  border-radius: 8px;
+  color: #233840;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(24, 55, 68, 0.12);
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.ep-origin-label {
+  left: 9%;
+  bottom: 18%;
+}
+
+.ep-ambulance-pin {
+  position: absolute;
+  left: 10%;
+  bottom: 3%;
+  width: 62px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #71ce98;
+  border-radius: 50%;
+  color: #fff;
+  background: #0aa85b;
+  box-shadow: 0 0 0 6px rgba(10, 168, 91, 0.12);
+}
+
+.ep-hospital-pin {
+  position: absolute;
+  top: 16%;
+  right: 5%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 1px solid #d8e2e5;
+  border-radius: 9px;
+  color: #233840;
+  background: #fff;
+  box-shadow: 0 2px 7px rgba(24, 55, 68, 0.14);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ep-hospital-pin span {
+  color: #e54d54;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.ep-signal {
+  position: absolute;
+  z-index: 1;
+  width: 22px;
+  height: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #52666e;
+  border-radius: 7px;
+  background: #35464d;
+}
+
+.ep-signal i {
+  width: 12px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d6dfe1;
+}
+
+.ep-signal i:first-child { background: #e96864; }
+.ep-signal i:nth-child(2) { background: #e8bd55; }
+.ep-signal i:last-child { background: #36ba73; }
+.signal-one { left: 38%; top: 45%; }
+.signal-two { left: 59%; top: 28%; }
+
+.ep-map-tools {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #ccd8dc;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(24, 55, 68, 0.12);
+}
+
+.ep-map-tools button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-bottom: 1px solid #e1e8ea;
+  color: #4b626c;
+  background: transparent;
+}
+
+.ep-map-tools button:last-child { border-bottom: 0; }
+
+/* 4. Bottom status cards */
+.ep-coordination {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ep-coordination article {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(7, 32, 28, 0.65);
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgba(0, 10, 8, 0.2), inset 0 1px 0 rgba(110, 231, 183, 0.06);
+}
+
+.ep-coordination article > span {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(52, 211, 153, 0.22);
+}
+
+.ep-coordination article > b {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: hidden;
+  color: #f0fdf4;
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.ep-coordination article small {
+  overflow: hidden;
+  color: var(--ep-secondary);
+  font-size: 10px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ep-coordination article > i {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #03121a;
+  background: #10b981;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.25);
+}
+
+/* 5. Hospital Column: Options & Details (no collision) */
+.ep-hospital-column {
+  min-width: 0;
+  min-height: 0;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.ep-hospital-options {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 50%;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+
+.ep-hospital-options h2 {
+  min-width: 0;
+  margin: 0;
+  color: #f0fdf4;
+  font: 700 14.5px/1.25 'Manrope', 'DM Sans', sans-serif;
+  flex: none;
+}
+
+.ep-hospital-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overflow-anchor: none;
+  padding-right: 2px;
+}
+
+.ep-hospital-option {
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid rgba(52, 211, 153, 0.16);
+  border-radius: 10px;
+  text-align: left;
+  color: var(--ep-text);
+  background: rgba(8, 36, 31, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  flex: none;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.ep-hospital-option:hover {
+  border-color: rgba(52, 211, 153, 0.38);
+  background: rgba(14, 52, 42, 0.68);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.08);
+}
+
+.ep-hospital-option.assigned {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 64, 50, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.18), 0 0 14px rgba(16, 185, 129, 0.08);
+}
+
+.ep-option-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #8daea5;
+  background: rgba(52, 211, 153, 0.1);
+}
+
+.ep-hospital-option.assigned .ep-option-icon {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.22);
+}
+
+.ep-option-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ep-option-info b {
+  overflow: hidden;
+  color: #f0fdf4;
+  font-size: 12px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ep-option-info small {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  color: var(--ep-secondary);
+  font-size: 9.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ep-option-info small i {
+  width: 1px;
+  height: 9px;
+  flex: none;
+  background: rgba(110, 150, 138, 0.4);
+}
+
+.ep-assigned-tag {
+  flex: none;
+  margin-left: auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+/* 6. Hospital Details */
+.ep-hospital-details {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 50%;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+
+.ep-hospital-details h2 {
+  min-width: 0;
+  margin: 0;
+  color: #f0fdf4;
+  font: 700 14.5px/1.25 'Manrope', 'DM Sans', sans-serif;
+  overflow-wrap: anywhere;
+  flex: none;
+}
+
+.ep-hospital-info {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(110px, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+  overflow: hidden;
+}
+
+.ep-hospital-photo {
+  position: relative;
+  min-width: 0;
+  min-height: 90px;
+  height: 100%;
+  max-height: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(52, 211, 153, 0.22);
+  border-radius: 10px;
+  color: #e2f1ec;
+  background: linear-gradient(155deg, rgba(12, 48, 40, 0.7) 0%, rgba(6, 28, 24, 0.8) 100%);
+  text-align: center;
+  padding: 8px;
+}
+
+.ep-hospital-photo svg {
+  color: #34d399;
+}
+
+.ep-hospital-photo b {
+  color: #f0fdf4;
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.ep-hospital-photo small {
+  color: var(--ep-secondary);
+  font-size: 8px;
+  letter-spacing: 0.5px;
+}
+
+.ep-contact-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+.ep-contact-info > span {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ep-contact-info > span svg {
+  flex: none;
+  color: #34d399;
+}
+
+.ep-contact-info > b {
+  width: fit-content;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  border-radius: 8px;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.18);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.ep-contact-info > b i {
+  width: 7px;
+  height: 7px;
+}
+
+/* Footer Action Bar */
+.ep-actions {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(14px, 3vw, 44px);
+  padding: 12px max(5vw, 22px);
+  border-top: 1px solid var(--ep-border);
+  background: rgba(3, 20, 24, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.ep-actions button {
+  min-width: 0;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid rgba(52, 211, 153, 0.22);
+  border-radius: 999px;
+  color: #f0fdf4;
+  background: rgba(8, 36, 31, 0.65);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.ep-actions button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 64, 50, 0.7);
+  box-shadow: 0 3px 14px rgba(16, 185, 129, 0.12);
+}
+
+.ep-actions .ep-end-action {
+  border-color: #de6a6a;
+  color: #fff;
+  background: #d94343;
+  box-shadow: 0 2px 6px rgba(177, 39, 39, 0.16);
+}
+
+.ep-actions .ep-end-action:hover {
+  border-color: #c83434;
+  background: #c93434;
+  box-shadow: 0 3px 10px rgba(177, 39, 39, 0.22);
+}
+
+.ep-toast {
+  position: fixed;
+  z-index: 20;
+  right: 22px;
+  bottom: 106px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 11px 15px;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 10px;
+  color: #f0fdf4;
+  background: rgba(6, 32, 27, 0.95);
+  box-shadow: 0 4px 15px rgba(0, 10, 8, 0.3);
+  font-size: 12px;
+}
+
+/* Media Queries & Responsive Adaptations */
+@media (max-height: 880px) and (min-width: 1001px) {
+  .emergency-dashboard {
+    height: auto;
+    min-height: 100vh;
+    grid-template-rows: 68px auto 80px;
+    overflow: visible;
+    overflow-anchor: none;
+  }
+
+  .ep-main {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  .ep-workspace {
+    grid-template-rows: auto auto auto;
+  }
+
+  .ep-lower-grid {
+    grid-template-rows: minmax(320px, auto) auto;
+  }
+
+  .ep-hospital-column {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 1250px) and (min-width: 1001px) {
+  .ep-main {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 11px;
+    padding: 11px;
+  }
+
+  .ep-lower-grid {
+    grid-template-columns: minmax(0, 1.42fr) minmax(320px, 1fr);
+    gap: 10px;
+  }
+
+  .ep-metric {
+    gap: 7px;
+    padding: 8px 10px;
+  }
+
+  .ep-metric-icon,
+  .ep-route-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .ep-metric b {
+    font-size: 14px;
+  }
+
+  .ep-metric small {
+    font-size: 9.5px;
+  }
+
+  .ep-coordination {
+    gap: 6px;
+  }
+
+  .ep-coordination article {
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .ep-coordination article > span {
+    width: 32px;
+    height: 32px;
+  }
+
+  .ep-coordination article > b {
+    font-size: 10px;
+  }
+
+  .ep-coordination article small {
+    font-size: 8.5px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .emergency-dashboard {
+    height: auto;
+    min-height: 100vh;
+    grid-template-rows: 68px auto auto;
+    overflow: visible;
+    overflow-anchor: none;
+  }
+
+  .ep-header {
+    gap: 12px;
+    padding: 0 14px;
+  }
+
+  .ep-brand small {
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ep-header-status {
+    gap: 9px;
+  }
+
+  .ep-driver {
+    min-width: 0;
+  }
+
+  .ep-main {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 11px;
+  }
+
+  .ep-timeline {
+    overflow: visible;
+  }
+
+  .ep-timeline ol {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .ep-step {
+    min-height: 80px;
+    grid-template-columns: 22px minmax(0, 1fr);
+    grid-template-rows: 24px auto;
+    align-content: center;
+    gap: 4px 6px;
+    padding: 6px;
+  }
+
+  .ep-step-node {
+    grid-column: 1;
+    grid-row: 1;
+    width: 18px;
+    height: 18px;
+  }
+
+  .ep-step-icon {
+    grid-column: 1;
+    grid-row: 2;
+    width: 28px;
+    height: 28px;
+  }
+
+  .ep-step-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .ep-step-copy {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  .ep-step-copy b {
+    font-size: 11px;
+  }
+
+  .ep-step-copy small {
+    font-size: 9px;
+  }
+
+  .ep-step-line {
+    display: none;
+  }
+
+  .ep-workspace {
+    grid-template-rows: auto auto auto;
+    min-height: 0;
+  }
+
+  .ep-lower-grid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+    grid-template-rows: minmax(320px, auto) 74px;
+    gap: 10px;
+  }
+
+  .ep-hospital-column {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .ep-actions {
+    gap: 12px;
+    padding: 12px 18px;
+  }
+}
+
+@media (max-width: 760px) {
+  .emergency-dashboard {
+    grid-template-rows: 62px auto auto;
+  }
+
+  .ep-header {
+    gap: 9px;
+    padding: 0 10px;
+  }
+
+  .ep-brand > svg {
+    width: 35px;
+  }
+
+  .ep-brand b {
+    font-size: 24px;
+  }
+
+  .ep-brand small,
+  .ep-header-divider,
+  .ep-driver {
+    display: none;
+  }
+
+  .ep-header-status {
+    gap: 8px;
+  }
+
+  .ep-active-pill {
+    gap: 6px;
+    padding: 7px 9px;
+    font-size: 10px;
+  }
+
+  .ep-active-pill i {
+    width: 7px;
+    height: 7px;
+  }
+
+  .ep-profile {
+    width: 36px;
+    height: 36px;
+  }
+
+  .ep-main {
+    gap: 10px;
+    padding: 9px;
+  }
+
+  .ep-processing-title {
+    min-height: 60px;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .ep-processing-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ep-processing-text h1 {
+    font-size: 13.5px;
+  }
+
+  .ep-processing-text p {
+    font-size: 10.5px;
+  }
+
+  .ep-timeline ol {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 0;
+  }
+
+  .ep-step {
+    min-height: 55px;
+    grid-template-columns: 24px 34px minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-content: stretch;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .ep-step-node {
+    grid-column: 1;
+    grid-row: 1;
+    width: 20px;
+    height: 20px;
+  }
+
+  .ep-step-icon {
+    grid-column: 2;
+    grid-row: 1;
+    width: 30px;
+    height: 30px;
+  }
+
+  .ep-step-copy {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .ep-step-copy b {
+    font-size: 11px;
+  }
+
+  .ep-step-copy small {
+    font-size: 9px;
+  }
+
+  .ep-step-line {
+    display: block;
+    top: 36px;
+    bottom: -16px;
+    left: 19px;
+  }
+
+  .ep-workspace {
+    grid-template-rows: auto auto auto;
+    gap: 9px;
+  }
+
+  .ep-assigned-banner {
+    padding: 10px 12px;
+  }
+
+  .ep-assigned-copy h2 {
+    font-size: 15px;
+  }
+
+  .ep-assigned-copy p {
+    font-size: 10.5px;
+  }
+
+  .ep-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ep-metric {
+    min-height: 56px;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .ep-metric-icon,
+  .ep-route-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ep-metric-icon svg,
+  .ep-route-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .ep-metric small {
+    font-size: 8.5px;
+  }
+
+  .ep-metric b {
+    font-size: 12.5px;
+  }
+
+  .ep-metric .ep-green-text {
+    font-size: 10.5px;
+  }
+
+  .ep-lower-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(260px, 45vh) auto auto;
+    gap: 9px;
+  }
+
+  .ep-map {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 260px;
+  }
+
+  .ep-map-tabs {
+    top: 8px;
+    left: 8px;
+  }
+
+  .ep-map-tabs button {
+    gap: 4px;
+    padding: 7px 9px;
+    font-size: 9px;
+  }
+
+  .ep-ambulance-pin {
+    width: 50px;
+    height: 50px;
+  }
+
+  .ep-hospital-pin {
+    top: 20%;
+    right: 2%;
+    gap: 4px;
+    padding: 5px 7px;
+    font-size: 9px;
+  }
+
+  .ep-hospital-column {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .ep-hospital-options,
+  .ep-hospital-details {
+    padding: 10px;
+  }
+
+  .ep-hospital-options h2,
+  .ep-hospital-details h2 {
+    font-size: 13px;
+  }
+
+  .ep-hospital-option {
+    min-height: 48px;
+    gap: 6px;
+    padding: 5px 8px;
+  }
+
+  .ep-option-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .ep-option-info b {
+    font-size: 10.5px;
+  }
+
+  .ep-option-info small {
+    gap: 4px;
+    font-size: 8px;
+  }
+
+  .ep-assigned-tag {
+    padding: 3px 6px;
+    font-size: 8px;
+  }
+
+  .ep-hospital-info {
+    grid-template-columns: minmax(90px, 0.8fr) minmax(0, 1.2fr);
+    gap: 9px;
+  }
+
+  .ep-contact-info {
+    gap: 6px;
+    font-size: 9.5px;
+  }
+
+  .ep-coordination {
+    grid-column: 1;
+    grid-row: 3;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .ep-coordination article {
+    min-height: 48px;
+    padding: 6px 10px;
+  }
+
+  .ep-coordination article > span {
+    width: 32px;
+    height: 32px;
+  }
+
+  .ep-coordination article > b {
+    font-size: 10.5px;
+  }
+
+  .ep-coordination article small {
+    font-size: 9px;
+  }
+
+  .ep-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .ep-actions button {
+    height: 42px;
+    gap: 6px;
+    font-size: 10px;
+  }
+
+  .ep-actions button svg {
+    width: 17px;
+  }
+
+  .ep-toast {
+    right: 12px;
+    bottom: 12px;
+  }
+}
+
+@media (max-width: 390px) {
+  .ep-assigned-copy h2 { font-size: 13px; }
+  .ep-assigned-copy p { font-size: 9.5px; }
+  .ep-option-info small { font-size: 7.5px; }
+  .ep-contact-info { font-size: 8.5px; }
+  .ep-contact-info > b { font-size: 9px; }
+  .ep-actions button { gap: 4px; font-size: 9px; }
+}

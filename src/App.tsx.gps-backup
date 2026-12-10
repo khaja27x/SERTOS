@@ -1,0 +1,659 @@
+import { useEffect, useRef, useState } from 'react';
+import { Activity, AudioLines, Building2, Check, ChevronRight, Clock3, Eye, EyeOff, Hospital, LocateFixed, MapPin, Menu, Mic, Navigation, Route, ShieldCheck, Siren, UserRound, X, Zap } from 'lucide-react';
+import { api, ApiError } from './api';
+import { useAuth } from './context/AuthContext';
+import type { ExtractedEmergencyData, VoiceConfirmEmergencyResponse } from './types';
+import EmergencyProcessingDashboard from './components/EmergencyProcessingDashboard';
+
+type Panel = 'login' | 'hospital' | 'route' | 'tracking' | 'emergency' | null;
+type VoiceState = 'idle' | 'listening' | 'processing' | 'activated';
+
+const hospitals = [
+  { name: 'St. Mary’s Medical Centre', distance: '2.4 km', eta: '6 min', status: 'Emergency ready' },
+  { name: 'City General Hospital', distance: '4.1 km', eta: '9 min', status: 'Emergency ready' },
+  { name: 'Northside Trauma Centre', distance: '5.8 km', eta: '12 min', status: 'Trauma centre' },
+];
+
+function App() {
+  const { user, isAuthenticated, isLoading: authLoading, login, logout } = useAuth();
+  const [panel, setPanel] = useState<Panel>(null);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [loginUsername, setLoginUsername] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const loginBusyRef = useRef(false);
+  const [regUsername, setRegUsername] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regBadgeId, setRegBadgeId] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
+  const [regLoading, setRegLoading] = useState(false);
+  const [regError, setRegError] = useState('');
+  const [regSuccess, setRegSuccess] = useState('');
+  const regBusyRef = useRef(false);
+  const [voice, setVoice] = useState<VoiceState>('idle');
+  const [selectedHospital, setSelectedHospital] = useState(hospitals[0].name);
+  const [mobileNav, setMobileNav] = useState(false);
+  const [activeNav, setActiveNav] = useState('Home');
+  const [notice, setNotice] = useState('');
+  const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [voiceSessionId, setVoiceSessionId] = useState<string | null>(null);
+  const [voiceSessionStatus, setVoiceSessionStatus] = useState<string | null>(null);
+  const [agentReply, setAgentReply] = useState('');
+  const [extractedData, setExtractedData] = useState<ExtractedEmergencyData | null>(null);
+  const [missingInfo, setMissingInfo] = useState<string[]>([]);
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState('');
+  const [confirmedEmergency, setConfirmedEmergency] = useState<VoiceConfirmEmergencyResponse | null>(null);
+  const [driverLocation, setDriverLocation] = useState<{ latitude: number; longitude: number; accuracy?: number } | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const voiceBusyRef = useRef(false);
+  const confirmBusyRef = useRef(false);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    recognitionRef.current?.stop?.();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, []);
+
+  const speakMessage = (text?: string) => {
+    if (!text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Ignore browser TTS errors if synthesis is blocked
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    api.getHealth()
+      .then((res) => {
+        if (!active) return;
+        setBackendStatus(res?.status === 'healthy' || res?.status === 'degraded' ? 'online' : 'offline');
+      })
+      .catch(() => {
+        if (active) setBackendStatus('offline');
+      });
+    return () => { active = false; };
+  }, []);
+
+  const activate = (source: 'voice' | 'demo' = 'demo') => {
+    recognitionRef.current?.stop?.();
+    setVoice('processing');
+    setNotice(source === 'voice' ? 'Emergency activation phrase detected.' : 'Demo emergency activation started.');
+    timerRef.current = setTimeout(() => { setVoice('activated'); setPanel(null); setDashboardOpen(true); }, 1100);
+  };
+
+  const onMic = async () => {
+    if (voiceBusyRef.current || voice === 'processing') return;
+    if (voice === 'listening') {
+      recognitionRef.current?.stop?.();
+      setVoice('idle');
+      return;
+    }
+
+    if (!isAuthenticated) {
+      setVoice('idle');
+      setPanel('login');
+      setNotice('Please sign in with a verified driver account to use the Voice Agent.');
+      return;
+    }
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setVoice('idle');
+      setNotice('Speech recognition is unavailable in this browser. Use Chrome or Edge and tap the microphone to retry.');
+      return;
+    }
+
+    voiceBusyRef.current = true;
+    let activeSessionId = voiceSessionId;
+    let greeting = agentReply;
+
+    try {
+      if (!activeSessionId || voiceSessionStatus !== 'ACTIVE') {
+        setVoice('processing');
+        setNotice('Connecting to SERTOS Voice Agent…');
+        const session = await api.createVoiceSession();
+        if (session.error?.message) {
+          throw new Error(session.error.message);
+        }
+        activeSessionId = session.session_id || session.id || null;
+        if (!activeSessionId) {
+          throw new Error('Voice Agent did not return a valid session_id.');
+        }
+        setVoiceSessionId(activeSessionId);
+        setVoiceSessionStatus(session.session_status || session.status || 'ACTIVE');
+        if (session.assistant_message) {
+          greeting = session.assistant_message;
+          setAgentReply(session.assistant_message);
+        }
+        if (session.extracted_emergency_data) {
+          setExtractedData(session.extracted_emergency_data);
+        }
+        if (session.missing_information) {
+          setMissingInfo(session.missing_information);
+        }
+        setNeedsConfirmation(Boolean(session.needs_confirmation));
+      }
+    } catch (err: unknown) {
+      voiceBusyRef.current = false;
+      setVoice('idle');
+      const msg = err instanceof ApiError
+        ? (err.status === 401 ? 'Authentication required (401). Please sign in as a verified driver to use the Voice Agent.' : err.message)
+        : err instanceof Error
+          ? err.message
+          : 'Unable to connect to SERTOS Voice Agent.';
+      setNotice(msg);
+      return;
+    }
+
+    voiceBusyRef.current = false;
+
+    const recognition = new SpeechRecognition();
+    recognitionRef.current = recognition;
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+
+    recognition.onresult = async (event: any) => {
+      const transcript = String(event.results?.[0]?.[0]?.transcript || '').trim();
+      if (!transcript) {
+        setVoice('idle');
+        setNotice('No speech detected. Tap the microphone to try again.');
+        return;
+      }
+
+      if (!activeSessionId) {
+        setVoice('idle');
+        setNotice('Voice session is missing. Tap the microphone to start a new session.');
+        return;
+      }
+
+      voiceBusyRef.current = true;
+      setVoice('processing');
+      setNotice(`Heard: "${transcript}" — analyzing with SERTOS Voice Agent…`);
+
+      try {
+        const turn = await api.sendVoiceTurn(activeSessionId, transcript);
+        if (turn.error?.message) {
+          setVoice('idle');
+          setNotice(turn.error.message);
+          return;
+        }
+
+        setAgentReply(turn.assistant_message);
+        setExtractedData(turn.extracted_emergency_data || null);
+        setMissingInfo(turn.missing_information || []);
+        setNeedsConfirmation(Boolean(turn.needs_confirmation));
+        setVoiceSessionStatus(turn.session_status);
+
+        const summaryParts = [turn.assistant_message];
+        if (turn.missing_information?.length) {
+          summaryParts.push(`Missing: ${turn.missing_information.join(', ')}`);
+        } else if (turn.needs_confirmation) {
+          summaryParts.push('Triage complete — please confirm emergency activation.');
+          setConfirmError('');
+          setPanel('emergency');
+        }
+        setNotice(summaryParts.filter(Boolean).join(' · '));
+        setVoice('idle');
+        speakMessage(turn.assistant_message);
+      } catch (err: unknown) {
+        setVoice('idle');
+        const msg = err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'Failed to send transcript to SERTOS Voice Agent.';
+        setNotice(msg);
+      } finally {
+        voiceBusyRef.current = false;
+      }
+    };
+
+    recognition.onerror = (event: any) => {
+      voiceBusyRef.current = false;
+      setVoice('idle');
+      const errCode = event?.error;
+      if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+        setNotice('Microphone permission denied. Allow microphone access and tap to retry.');
+      } else if (errCode === 'no-speech') {
+        setNotice('No speech was heard. Tap the microphone to try again.');
+      } else {
+        setNotice('Speech recognition failed. Tap the microphone to retry.');
+      }
+    };
+
+    recognition.onend = () => setVoice(current => current === 'listening' ? 'idle' : current);
+
+    try {
+      setNotice(greeting || 'Listening… Describe the emergency, location, and patient condition.');
+      setVoice('listening');
+      recognition.start();
+    } catch {
+      setVoice('idle');
+      setNotice('Could not start speech recognition. Tap the microphone to retry.');
+    }
+  };
+
+  const openPanel = (next: Panel) => { setPanel(next); setAuthMode('login'); setNotice(''); setLoginError(''); setRegError(''); setRegSuccess(''); };
+  const closePanel = () => { setPanel(null); setAuthMode('login'); setLoginError(''); setRegError(''); setRegSuccess(''); };
+
+  const switchAuthMode = (mode: 'login' | 'register') => {
+    setAuthMode(mode);
+    setLoginError('');
+    setRegError('');
+    setRegSuccess('');
+  };
+
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (regBusyRef.current || regLoading) return;
+
+    const username = regUsername.trim();
+    const email = regEmail.trim();
+    const phone_number = regPhone.trim();
+    const badge_or_employee_id = regBadgeId.trim();
+
+    if (!username || !email || !phone_number || !badge_or_employee_id || !regPassword || !regConfirmPassword) {
+      setRegError('All fields are required.');
+      return;
+    }
+
+    if (regPassword !== regConfirmPassword) {
+      setRegError('Password and Confirm Password do not match.');
+      return;
+    }
+
+    regBusyRef.current = true;
+    setRegLoading(true);
+    setRegError('');
+    setRegSuccess('');
+
+    try {
+      await api.register({
+        username,
+        email,
+        phone_number,
+        badge_or_employee_id,
+        password: regPassword,
+      });
+
+      setRegSuccess(`Account "${username}" created. It is currently unverified and awaits administrative approval before you can log in.`);
+      setLoginUsername(username);
+      setRegUsername('');
+      setRegEmail('');
+      setRegPhone('');
+      setRegBadgeId('');
+      setRegPassword('');
+      setRegConfirmPassword('');
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.errors) {
+        const formatted = Object.entries(err.errors)
+          .map(([field, errs]) => `${field}: ${Array.isArray(errs) ? errs.join(', ') : errs}`)
+          .join(' | ');
+        setRegError(formatted || err.message);
+      } else {
+        const msg = err instanceof Error ? err.message : 'Registration failed. Please check your details.';
+        setRegError(msg);
+      }
+    } finally {
+      regBusyRef.current = false;
+      setRegLoading(false);
+    }
+  };
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loginBusyRef.current || authLoading) return;
+    const username = loginUsername.trim();
+    if (!username || !loginPassword) {
+      setLoginError('Username and password are required.');
+      return;
+    }
+
+    loginBusyRef.current = true;
+    setLoginError('');
+    try {
+      await login(username, loginPassword);
+      setLoginPassword('');
+      closePanel();
+      setNotice(`Signed in as ${username}. Voice Agent is ready.`);
+    } catch (err: unknown) {
+      const msg = err instanceof ApiError
+        ? err.message
+        : err instanceof Error
+          ? err.message
+          : 'Login failed. Please verify your credentials.';
+      setLoginError(msg);
+    } finally {
+      loginBusyRef.current = false;
+    }
+  };
+
+  const handleLogout = async () => {
+    if (loginBusyRef.current || authLoading) return;
+    loginBusyRef.current = true;
+    try {
+      await logout();
+      setVoiceSessionId(null);
+      setVoiceSessionStatus(null);
+      setAgentReply('');
+      setExtractedData(null);
+      setMissingInfo([]);
+      setNeedsConfirmation(false);
+      closePanel();
+      setNotice('Signed out successfully.');
+    } finally {
+      loginBusyRef.current = false;
+    }
+  };
+  const getDevicePosition = (): Promise<GeolocationPosition> =>
+    new Promise((resolve, reject) => {
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        reject(new Error('Geolocation is not supported by this browser. Cannot obtain GPS coordinates.'));
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        timeout: 12000,
+        maximumAge: 0,
+      });
+    });
+
+  const handleConfirmEmergency = async () => {
+    if (confirmBusyRef.current || confirming) return;
+    if (!voiceSessionId) {
+      setConfirmError('No active voice session. Please start the voice conversation again.');
+      return;
+    }
+
+    confirmBusyRef.current = true;
+    setConfirming(true);
+    setConfirmError('');
+
+    let coords: { latitude: number; longitude: number; accuracy?: number };
+    try {
+      const pos = await getDevicePosition();
+      coords = {
+        latitude: Number(pos.coords.latitude.toFixed(6)),
+        longitude: Number(pos.coords.longitude.toFixed(6)),
+        accuracy: typeof pos.coords.accuracy === 'number' ? Number(pos.coords.accuracy.toFixed(2)) : undefined,
+      };
+      setDriverLocation(coords);
+    } catch (geoErr: unknown) {
+      confirmBusyRef.current = false;
+      setConfirming(false);
+      const geoCode = (geoErr as GeolocationPositionError | undefined)?.code;
+      if (geoCode === 1) {
+        setConfirmError('GPS permission denied. Please allow location access and tap Confirm to retry.');
+      } else if (geoCode === 2) {
+        setConfirmError('Device GPS position is unavailable. Check location services and retry.');
+      } else if (geoCode === 3) {
+        setConfirmError('GPS location request timed out. Please retry.');
+      } else {
+        setConfirmError(geoErr instanceof Error ? geoErr.message : 'Unable to obtain device GPS location.');
+      }
+      return;
+    }
+
+    try {
+      const result = await api.confirmVoiceEmergency(voiceSessionId, {
+        confirmation: true,
+        hospital_id: null,
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        accuracy: coords.accuracy ?? null,
+        severity: extractedData?.severity ?? undefined,
+      });
+
+      setConfirmedEmergency(result);
+      setPanel(null);
+      setVoice('activated');
+      setNotice(result.message || `Emergency ${result.incident_number} confirmed.`);
+      setDashboardOpen(true);
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.code === 'MISSING_INFORMATION') {
+        setNeedsConfirmation(false);
+        setPanel(null);
+        setNotice(err.message);
+      } else {
+        const msg = err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'Failed to confirm emergency with SERTOS backend.';
+        setConfirmError(msg);
+      }
+    } finally {
+      confirmBusyRef.current = false;
+      setConfirming(false);
+    }
+  };
+
+  const returnHome = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setDashboardOpen(false);
+    setVoice('idle');
+    setPanel(null);
+    setVoiceSessionId(null);
+    setVoiceSessionStatus(null);
+    setAgentReply('');
+    setExtractedData(null);
+    setMissingInfo([]);
+    setNeedsConfirmation(false);
+    setConfirmError('');
+    setConfirmedEmergency(null);
+    setDriverLocation(null);
+  };
+
+  if (dashboardOpen) {
+    return (
+      <EmergencyProcessingDashboard
+        onEnd={returnHome}
+        onHome={returnHome}
+        emergency={confirmedEmergency}
+        initialLocation={driverLocation}
+      />
+    );
+  }
+
+  return <main className="home" id="home">
+    <div className="scene" aria-hidden="true" />
+    <div className="scene-shade" aria-hidden="true" />
+    <header className="topbar">
+      <a className="brand" href="#home" aria-label="SERTOS home">
+        <div className="brand-mark"><Activity size={47} strokeWidth={1.65} /></div>
+        <div className="brand-words"><strong>SERTOS</strong><span>Smart Emergency Response &amp; Traffic Optimization System</span></div>
+      </a>
+      <button className="nav-toggle" aria-label="Toggle navigation" onClick={() => setMobileNav(!mobileNav)}><Menu /></button>
+      <nav className={mobileNav ? 'nav-links open' : 'nav-links'}>
+        {[['Home', '#home'], ['Features', '#features'], ['How it Works', '#how-it-works'], ['About', '#about']].map(([label, href]) => <a key={label} className={activeNav === label ? 'active' : ''} href={href} onClick={() => { setActiveNav(label); setMobileNav(false); }}>{label}</a>)}
+      </nav>
+      <button className="login-button" onClick={() => openPanel('login')}><UserRound size={22} strokeWidth={1.7} /><span>{isAuthenticated && user ? user.username : 'Login'}</span></button>
+    </header>
+
+    <section className="hero-copy" id="about">
+      <p className="eyebrow"><span className="eyebrow-dot" /> EMERGENCY RESPONSE, REIMAGINED</p>
+      <h1>Clear Roads.<br /><em>Save Lives.</em></h1>
+      <div className="title-rule" />
+      <p className="intro">An intelligent emergency corridor system that gives ambulances a faster, safer, and uninterrupted journey to the hospital.</p>
+      <a className="learn-link" href="#features">Discover SERTOS <ChevronRight size={15} /></a>
+    </section>
+
+    <section className="voice-hub" id="how-it-works">
+      <div className={`wave wave-left ${voice === 'listening' ? 'live' : ''}`} aria-hidden="true">{Array.from({ length: 29 }, (_, i) => <i key={i} style={{ '--bar': `${7 + Math.abs(Math.sin(i * 1.6)) * 38}px`, '--delay': `${i * 22}ms` } as React.CSSProperties} />)}</div>
+      <button className={`mic-button ${voice}`} onClick={voice === 'activated' ? () => setDashboardOpen(true) : onMic} aria-label={voice === 'listening' ? 'Stop listening' : 'Activate emergency response'}>
+        <span className="mic-halo" />{voice === 'processing' ? <span className="processing-ring" /> : <Mic size={42} strokeWidth={2.1} />}
+      </button>
+      <div className={`wave wave-right ${voice === 'listening' ? 'live' : ''}`} aria-hidden="true">{Array.from({ length: 29 }, (_, i) => <i key={i} style={{ '--bar': `${7 + Math.abs(Math.sin(i * 1.6)) * 38}px`, '--delay': `${i * 22}ms` } as React.CSSProperties} />)}</div>
+      <h2>{voice === 'listening' ? 'Listening…' : voice === 'processing' ? 'Processing Emergency' : needsConfirmation ? 'Ready for Confirmation' : 'Speak Emergency'}</h2>
+      <p>{voice === 'listening' ? 'Describe the emergency, location, and patient condition' : voice === 'processing' ? 'Communicating with SERTOS Voice Agent' : agentReply || 'Activate emergency response with your voice'}</p>
+      {notice && (
+        <div className="voice-notice" role="status">
+          {notice}
+          {extractedData?.emergency_type ? ` (${extractedData.emergency_type})` : ''}
+          {needsConfirmation && voiceSessionId && (
+            <button type="button" onClick={() => { setConfirmError(''); setPanel('emergency'); }}>
+              Confirm Emergency
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+
+    <div className="scene-caption"><span className="caption-line" />A CLEARER PATH WHEN EVERY SECOND COUNTS</div>
+
+    <section className="actions" id="features" aria-label="Driver actions">
+      <button className="action-button" onClick={() => openPanel('hospital')}><Building2 size={24} /><span>Select Hospital</span></button>
+      <button className="action-button" onClick={() => openPanel('route')}><Route size={24} /><span>Plan Route</span></button>
+      <button className="action-button primary" onClick={() => activate('demo')}><Zap size={25} fill="currentColor" /><span>Start Emergency</span></button>
+      <button className="action-button" onClick={() => openPanel('tracking')}><MapPin size={24} fill="currentColor" /><span>Live Tracking</span></button>
+    </section>
+
+    <footer className="bottom-meta"><span><span className="online-dot" style={backendStatus === 'offline' ? { background: '#ef4444', boxShadow: '0 0 8px #ef4444' } : backendStatus === 'checking' ? { background: '#f59e0b', boxShadow: '0 0 8px #f59e0b' } : undefined} /> {backendStatus === 'online' ? 'BACKEND CONNECTED' : backendStatus === 'offline' ? 'BACKEND OFFLINE' : 'CHECKING BACKEND'}</span><span className="meta-divider" /><span>DRIVER PORTAL <b>·</b> DEMO MODE</span></footer>
+
+    {panel && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closePanel(); }}>
+      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <header className="modal-head"><div className="modal-symbol">{panel === 'hospital' ? <Hospital /> : panel === 'route' ? <Route /> : panel === 'tracking' ? <LocateFixed /> : panel === 'emergency' ? <Siren /> : <ShieldCheck />}</div><div><span className="modal-kicker">SERTOS DRIVER PORTAL</span><h2 id="modal-title">{panel === 'hospital' ? 'Nearby hospitals' : panel === 'route' ? 'Route preview' : panel === 'tracking' ? 'Live tracking' : panel === 'emergency' ? 'Emergency response' : isAuthenticated ? 'Driver account' : authMode === 'register' ? 'Create account' : 'Driver login'}</h2></div><button className="close-button" onClick={closePanel} aria-label="Close"><X size={20} /></button></header>
+        {panel === 'hospital' && <div className="modal-body"><p className="modal-description">Suitable care centres near your current location. During an emergency, SERTOS assigns the best match automatically.</p><div className="hospital-list">{hospitals.map((hospital, i) => <button key={hospital.name} className={`hospital-option ${selectedHospital === hospital.name ? 'selected' : ''}`} onClick={() => setSelectedHospital(hospital.name)}><span className="hospital-icon"><Hospital size={19} /></span><span className="hospital-copy"><strong>{hospital.name}</strong><small>{hospital.status} · {hospital.distance}</small></span><span className="hospital-eta">{hospital.eta}<small>by road</small></span>{selectedHospital === hospital.name && <Check size={17} className="check" />}</button>)}</div><button className="modal-cta" onClick={closePanel}>Use selected hospital <ChevronRight size={17} /></button></div>}
+        {panel === 'route' && <div className="modal-body"><p className="modal-description">A sample priority corridor from your current position to the recommended care centre.</p><div className="route-map"><div className="map-grid" /><div className="route-line" /><span className="map-pin start"><Navigation size={16} fill="currentColor" /></span><span className="map-pin end"><Hospital size={16} /></span><span className="map-label label-start">YOUR LOCATION</span><span className="map-label label-end">ST. MARY’S</span><div className="map-chip"><Clock3 size={14} /> 6 min <span>·</span> 2.4 km</div></div><div className="route-summary"><span><small>EST. ARRIVAL</small><strong>6 min</strong></span><span><small>ROUTE STATUS</small><strong className="green-text">Priority corridor ready</strong></span></div><button className="modal-cta" onClick={closePanel}>Confirm route <ChevronRight size={17} /></button></div>}
+        {panel === 'tracking' && <div className="modal-body"><p className="modal-description">Your vehicle location is ready to share with the response network.</p><div className="tracking-map"><div className="map-grid" /><div className="track-pulse"><span /></div><div className="tracking-label"><span className="online-dot" /> GPS SIGNAL ACTIVE</div><div className="tracking-coords">12.9716° N&nbsp; 77.5946° E</div></div><div className="route-summary"><span><small>LOCATION</small><strong>Current position</strong></span><span><small>NETWORK</small><strong className="green-text">Connected</strong></span></div><button className="modal-cta" onClick={closePanel}>Done <Check size={17} /></button></div>}
+        {panel === 'emergency' && (
+          <div className="modal-body">
+            <div className="emergency-status">
+              <span className="status-icon"><Check size={22} /></span>
+              <div>
+                <strong>{needsConfirmation ? 'Confirm Emergency Activation' : 'Emergency Triage Summary'}</strong>
+                <p>{agentReply || 'Review collected emergency details before dispatching.'}</p>
+              </div>
+            </div>
+            <div className="steps">
+              <div className="step done">
+                <span><Check size={13} /></span>
+                <div>
+                  <strong>Emergency Type &amp; Location</strong>
+                  <small>{extractedData?.emergency_type || 'Not specified'}{extractedData?.location_description ? ` · ${extractedData.location_description}` : ''}</small>
+                </div>
+              </div>
+              <div className="step done">
+                <span><Check size={13} /></span>
+                <div>
+                  <strong>Patient Triage</strong>
+                  <small>
+                    Consciousness: {extractedData?.consciousness || 'UNKNOWN'} · Breathing: {extractedData?.breathing_status || 'UNKNOWN'}
+                    {extractedData?.reported_injuries?.length ? ` · Injuries: ${extractedData.reported_injuries.join(', ')}` : ''}
+                  </small>
+                </div>
+              </div>
+              <div className="step current">
+                <span>3</span>
+                <div>
+                  <strong>GPS &amp; Hospital Auto-Assignment</strong>
+                  <small>Browser GPS will be requested on confirmation; backend selects nearest hospital.</small>
+                </div>
+              </div>
+            </div>
+            {confirmError && <p className="login-hint" role="alert" style={{ color: '#f87171', marginTop: 8 }}>{confirmError}</p>}
+            <button className="modal-cta" type="button" onClick={handleConfirmEmergency} disabled={confirming || !needsConfirmation}>
+              {confirming ? 'Requesting GPS & Confirming…' : 'Confirm Emergency Activation'} <ChevronRight size={17} />
+            </button>
+            <p className="login-hint">
+              Need to add more details?{' '}
+              <button type="button" onClick={() => { closePanel(); setVoice('idle'); }} style={{ background: 'none', border: 0, color: '#30e6a1', cursor: 'pointer', textDecoration: 'underline', padding: 0, font: 'inherit' }}>
+                Continue Conversation
+              </button>
+            </p>
+          </div>
+        )}
+        {panel === 'login' && (isAuthenticated && user ? (
+          <div className="modal-body login-form">
+            <p className="modal-description">Authenticated SERTOS session active.</p>
+            <div className="route-summary">
+              <span><small>DRIVER</small><strong>{user.username}</strong></span>
+              <span><small>ROLE</small><strong className="green-text">{user.role}</strong></span>
+            </div>
+            <button className="modal-cta" type="button" onClick={handleLogout} disabled={authLoading}>
+              {authLoading ? 'Signing out…' : 'Logout'} <ChevronRight size={17} />
+            </button>
+            <p className="login-hint">{user.is_verified ? 'Verified account · JWT active' : 'Verification pending'}</p>
+          </div>
+        ) : authMode === 'register' ? (
+          <form className="modal-body login-form" onSubmit={handleRegisterSubmit} style={{ maxHeight: '68vh', overflowY: 'auto' }}>
+            <p className="modal-description">Register a new SERTOS ambulance driver account.</p>
+            <label>Username<input required value={regUsername} onChange={e => setRegUsername(e.target.value)} placeholder="Choose a username" autoComplete="username" disabled={regLoading} /></label>
+            <label>Email<input required type="email" value={regEmail} onChange={e => setRegEmail(e.target.value)} placeholder="driver@example.com" autoComplete="email" disabled={regLoading} /></label>
+            <label>Phone Number<input required type="tel" value={regPhone} onChange={e => setRegPhone(e.target.value)} placeholder="+91 98765 43210" autoComplete="tel" disabled={regLoading} /></label>
+            <label>Badge / Employee ID<input required value={regBadgeId} onChange={e => setRegBadgeId(e.target.value)} placeholder="e.g. EMP-042" disabled={regLoading} /></label>
+            <label>
+              Password
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input required type={showRegPassword ? 'text' : 'password'} value={regPassword} onChange={e => setRegPassword(e.target.value)} placeholder="Create a strong password" autoComplete="new-password" disabled={regLoading} style={{ width: '100%', paddingRight: 38 }} />
+                <button type="button" onClick={() => setShowRegPassword(v => !v)} aria-label={showRegPassword ? 'Hide password' : 'Show password'} style={{ position: 'absolute', right: 10, background: 'none', border: 0, color: '#9fb4ac', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 2 }}>
+                  {showRegPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </label>
+            <label>
+              Confirm Password
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input required type={showRegConfirmPassword ? 'text' : 'password'} value={regConfirmPassword} onChange={e => setRegConfirmPassword(e.target.value)} placeholder="Re-enter your password" autoComplete="new-password" disabled={regLoading} style={{ width: '100%', paddingRight: 38 }} />
+                <button type="button" onClick={() => setShowRegConfirmPassword(v => !v)} aria-label={showRegConfirmPassword ? 'Hide confirm password' : 'Show confirm password'} style={{ position: 'absolute', right: 10, background: 'none', border: 0, color: '#9fb4ac', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 2 }}>
+                  {showRegConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </label>
+            {regError && <p className="login-hint" role="alert" style={{ color: '#f87171', marginTop: 10 }}>{regError}</p>}
+            {regSuccess && <p className="login-hint" role="status" style={{ color: '#30e6a1', marginTop: 10 }}>{regSuccess}</p>}
+            <button className="modal-cta" type="submit" disabled={regLoading}>
+              {regLoading ? 'Creating Account…' : 'Register'} <ChevronRight size={17} />
+            </button>
+            <p className="login-hint">
+              Already have an account?{' '}
+              <button type="button" onClick={() => switchAuthMode('login')} style={{ background: 'none', border: 0, color: '#30e6a1', cursor: 'pointer', textDecoration: 'underline', padding: 0, font: 'inherit' }}>
+                Login
+              </button>
+            </p>
+          </form>
+        ) : (
+          <form className="modal-body login-form" onSubmit={handleLoginSubmit}>
+            <p className="modal-description">Sign in to your SERTOS driver account.</p>
+            <label>Driver ID<input required value={loginUsername} onChange={e => setLoginUsername(e.target.value)} placeholder="Enter your driver username" autoComplete="username" disabled={authLoading} /></label>
+            <label>Password<input required type="password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} placeholder="Enter your password" autoComplete="current-password" disabled={authLoading} /></label>
+            {loginError && <p className="login-hint" role="alert" style={{ color: '#f87171', marginTop: 10 }}>{loginError}</p>}
+            <button className="modal-cta" type="submit" disabled={authLoading}>
+              {authLoading ? 'Signing in…' : 'Sign in'} <ChevronRight size={17} />
+            </button>
+            <p className="login-hint">
+              New driver?{' '}
+              <button type="button" onClick={() => switchAuthMode('register')} style={{ background: 'none', border: 0, color: '#30e6a1', cursor: 'pointer', textDecoration: 'underline', padding: 0, font: 'inherit' }}>
+                Create Account
+              </button>
+            </p>
+          </form>
+        ))}
+      </section>
+    </div>}
+  </main>;
+}
+
+export default App;

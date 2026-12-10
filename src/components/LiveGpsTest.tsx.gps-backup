@@ -1,0 +1,127 @@
+import { useRef, useState } from 'react';
+import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
+
+export default function LiveGpsTest() {
+  const { user, isAuthenticated } = useAuth();
+  const [incidentId, setIncidentId] = useState('');
+  const [tracking, setTracking] = useState(false);
+  const [coords, setCoords] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
+  const [status, setStatus] = useState('Ready to start GPS tracking');
+  const [sending, setSending] = useState(false);
+  const watchId = useRef<number | null>(null);
+
+  const stopTracking = () => {
+    if (watchId.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchId.current);
+      watchId.current = null;
+    }
+    setTracking(false);
+    setStatus('GPS tracking stopped');
+  };
+
+  const startTracking = () => {
+    if (!isAuthenticated) {
+      setStatus('Please log in to SERTOS first.');
+      return;
+    }
+
+    if (!incidentId.trim()) {
+      setStatus('Enter the Emergency Incident ID first.');
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      setStatus('Geolocation is not supported by this browser.');
+      return;
+    }
+
+    if (!window.isSecureContext) {
+      setStatus('GPS requires HTTPS or localhost. This page is not in a secure context.');
+      return;
+    }
+
+    setStatus('Waiting for phone GPS...');
+    setTracking(true);
+
+    watchId.current = navigator.geolocation.watchPosition(
+      async (position) => {
+        const latitude = position.coords.latitude;
+        const longitude = position.coords.longitude;
+        const accuracy = position.coords.accuracy;
+
+        setCoords({ latitude, longitude, accuracy });
+        setStatus('GPS received. Sending location to SERTOS...');
+
+        if (sending) return;
+
+        setSending(true);
+        try {
+          await api.submitEmergencyLocation(
+            incidentId.trim(),
+            latitude,
+            longitude,
+            accuracy
+          );
+          setStatus('GPS received and successfully sent to SERTOS backend');
+        } catch (error) {
+          setStatus(error instanceof Error ? `GPS obtained, API failed: ${error.message}` : 'GPS obtained, API upload failed');
+        } finally {
+          setSending(false);
+        }
+      },
+      (error) => {
+        setTracking(false);
+        const messages: Record<number, string> = {
+          1: 'Location permission denied. Allow location access in browser settings.',
+          2: 'GPS position unavailable. Check device location services.',
+          3: 'GPS request timed out. Try again.',
+        };
+        setStatus(messages[error.code] || error.message);
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 15000,
+      }
+    );
+  };
+
+  return (
+    <div style={{ maxWidth: 480, margin: '24px auto', padding: 24, fontFamily: 'Arial, sans-serif', border: '1px solid #ddd', borderRadius: 16 }}>
+      <h2>SERTOS Live GPS Test</h2>
+      <p>Logged in as: <strong>{user?.username || 'Not logged in'}</strong></p>
+
+      <label style={{ display: 'block', marginBottom: 8 }}>Emergency Incident ID</label>
+      <input
+        value={incidentId}
+        onChange={(e) => setIncidentId(e.target.value)}
+        placeholder="Paste incident UUID"
+        disabled={tracking}
+        style={{ width: '100%', padding: 12, boxSizing: 'border-box', marginBottom: 16 }}
+      />
+
+      {!tracking ? (
+        <button onClick={startTracking} style={{ padding: '12px 20px', cursor: 'pointer' }}>
+          Start Live GPS
+        </button>
+      ) : (
+        <button onClick={stopTracking} style={{ padding: '12px 20px', cursor: 'pointer', background: '#b91c1c', color: 'white' }}>
+          Stop GPS
+        </button>
+      )}
+
+      <div style={{ marginTop: 20, padding: 14, background: '#f4f4f4', borderRadius: 10 }}>
+        <strong>Status:</strong>
+        <p>{status}</p>
+        {coords && (
+          <>
+            <p><strong>Latitude:</strong> {coords.latitude.toFixed(6)}</p>
+            <p><strong>Longitude:</strong> {coords.longitude.toFixed(6)}</p>
+            <p><strong>Accuracy:</strong> ±{coords.accuracy.toFixed(1)} meters</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
